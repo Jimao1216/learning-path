@@ -38,6 +38,8 @@ export function QuizRunner({ questions, scope, refId, contentVersion, passScore,
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string[] | string>>({});
   const [orders, setOrders] = useState<Record<string, string[]>>({});
+  // Option display order is shuffled per attempt so the answer position can't be memorised.
+  const [optOrder, setOptOrder] = useState<Record<string, string[]>>({});
   const [rubricOpen, setRubricOpen] = useState<Record<string, boolean>>({});
   const [rubric, setRubric] = useState<Record<string, boolean[]>>({});
   const [result, setResult] = useState<Attempt | null>(null);
@@ -58,6 +60,9 @@ export function QuizRunner({ questions, scope, refId, contentVersion, passScore,
       o[q.id] = s;
     }
     setOrders(o);
+    const oo: Record<string, string[]> = {};
+    for (const q of qs) if (q.type === 'single' || q.type === 'multiple') oo[q.id] = shuffle(q.options.map((x) => x.id));
+    setOptOrder(oo);
     setPhase('run');
   };
 
@@ -139,7 +144,7 @@ export function QuizRunner({ questions, scope, refId, contentVersion, passScore,
         {(q.type === 'single' || q.type === 'multiple') && (
           <div className="options">
             {q.type === 'multiple' && <div className="muted small">多选：选出所有正确项</div>}
-            {q.options.map((o) => {
+            {(optOrder[q.id] ?? q.options.map((x) => x.id)).map((oid) => q.options.find((x) => x.id === oid)!).map((o) => {
               const cur = (answers[q.id] as string[]) ?? [];
               const picked = cur.includes(o.id);
               return (
@@ -186,9 +191,9 @@ export function QuizRunner({ questions, scope, refId, contentVersion, passScore,
       <div className="step-foot">
         {i > 0 && <button className="btn ghost" onClick={() => setI(i - 1)}>上一题</button>}
         {i + 1 < set.length ? (
-          <button className="btn primary" disabled={!answered(q)} onClick={() => setI(i + 1)}>下一题</button>
+          <button className="btn primary next" disabled={!answered(q)} onClick={() => setI(i + 1)}>下一题</button>
         ) : (
-          <button className="btn primary" disabled={!set.every(answered)} onClick={submit}>交卷</button>
+          <button className="btn primary next" disabled={!set.every(answered)} onClick={submit}>交卷</button>
         )}
       </div>
     </div>

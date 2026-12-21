@@ -2,6 +2,9 @@ import type { ComponentType } from 'react';
 import { ChoiceDrill } from './ChoiceDrill';
 import { OwnershipSim } from './OwnershipSim';
 import { Troubleshooter } from './Troubleshooter';
+import { SignalSim } from './SignalSim';
+import { AuctionSim } from './AuctionSim';
+import { OptimizeSim } from './OptimizeSim';
 
 export interface WidgetProps<S = any> {
   state: S;
@@ -14,4 +17,7 @@ export const widgets: Record<string, ComponentType<any>> = {
   ChoiceDrill,
   OwnershipSim,
   Troubleshooter,
+  SignalSim,
+  AuctionSim,
+  OptimizeSim,
 };

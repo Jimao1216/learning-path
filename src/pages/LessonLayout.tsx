@@ -55,7 +55,7 @@ export default function LessonLayout() {
     <div className={`lesson-shell ${notesOpen ? 'with-notes' : ''}`}>
       <aside className="lesson-side">
         <Link to="/" className="back">← 课程目录</Link>
-        <div className="eyebrow">Chapter {chapter.number} · Lesson {String(meta.number).padStart(2, '0')}</div>
+        <div className="eyebrow side-eyebrow"><span className="ch-dot" aria-hidden="true" />Chapter {String(chapter.number).padStart(2, '0')} · Lesson {String(meta.number).padStart(2, '0')}</div>
         <h2 className="side-title">{meta.title}</h2>
         <span className={`pill m-${mastery}`}>{masteryLabel[mastery]}</span>
         <div className="side-group">学习</div>

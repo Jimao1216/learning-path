@@ -6,7 +6,7 @@ import { sources } from '../content/sources';
 import type { Lesson } from '../content/schema';
 
 const lessonDirs = fs.readdirSync(path.join(__dirname, '../content/lessons'));
-const WIDGETS = ['ChoiceDrill', 'OwnershipSim', 'Troubleshooter'];
+const WIDGETS = ['ChoiceDrill', 'OwnershipSim', 'Troubleshooter', 'SignalSim', 'AuctionSim', 'OptimizeSim'];
 
 describe('curriculum', () => {
   it('keeps the fixed 6 × 5 structure', () => {
@@ -67,5 +67,26 @@ describe.each(lessonDirs)('lesson %s', (dir) => {
     const missing = cited.filter((c) => !known.has(c));
     expect(missing).toEqual([]);
     for (const r of lesson.readings) expect(known.has(r.sourceId), r.sourceId).toBe(true);
+  });
+});
+
+const examDir = path.join(__dirname, '../content/exams');
+const examFiles = fs.existsSync(examDir) ? fs.readdirSync(examDir).filter((f) => f.endsWith('.ts')) : [];
+
+describe.each(examFiles.length ? examFiles : ['(none)'])('chapter exam %s', (file) => {
+  it('is well-formed and covers the assessment dimensions', async () => {
+    if (file === '(none)') return;
+    const exam = (await import(`../content/exams/${file}`)).default as { questions: import('../content/schema').Question[]; passScore: number };
+    const ids = exam.questions.map((q) => q.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const q of exam.questions) {
+      if (q.type === 'single') expect(q.options.filter((o) => o.correct), q.id).toHaveLength(1);
+      if (q.type === 'multiple') expect(q.options.filter((o) => o.correct).length, q.id).toBeGreaterThan(0);
+    }
+    const dims = new Set(exam.questions.map((q) => q.dimension));
+    for (const d of ['机制', '应用', '诊断', '策略', '迁移', '数据分析']) expect(dims, d).toContain(d);
+    const known = new Set(sources.map((s) => s.id));
+    const cited = [...JSON.stringify(exam).matchAll(/\[\[([A-Z0-9-]+)\]\]/g)].map((m) => m[1]);
+    expect(cited.filter((c) => !known.has(c))).toEqual([]);
   });
 });

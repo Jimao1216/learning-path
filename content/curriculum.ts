@@ -41,7 +41,7 @@ export const curriculum: Curriculum = {
           number: 2,
           title: 'Campaign / Ad Set / Ad 三级结构',
           tagline: '每个设置都有它“该待的那一层”。',
-          status: 'planned',
+          status: 'ready',
           estMinutes: 40,
           knowledge: [
             '三级结构各自控制什么：目标 / 预算(可选) → 受众、版位、优化、出价、排期 → 素材、文案、落地页、追踪',
@@ -58,7 +58,7 @@ export const curriculum: Curriculum = {
           number: 3,
           title: '六大广告目标与优化事件',
           tagline: '你告诉 Meta 要什么，它就去找什么样的人——哪怕那不是你真正想要的。',
-          status: 'planned',
+          status: 'ready',
           estMinutes: 40,
           knowledge: [
             '六大目标（ODAX）：Awareness、Traffic、Engagement、Leads、App promotion、Sales',
@@ -75,7 +75,7 @@ export const curriculum: Curriculum = {
           number: 4,
           title: '广告竞价与流量分配机制',
           tagline: '出价最高的人不一定赢。',
-          status: 'planned',
+          status: 'ready',
           estMinutes: 45,
           knowledge: [
             'Total value = 出价 × 预估行动率 + 广告质量（用户价值）',
@@ -92,7 +92,7 @@ export const curriculum: Curriculum = {
           number: 5,
           title: '算法、学习阶段与转化信号',
           tagline: '算法吃的是信号，你喂给它什么，它就长成什么样。',
-          status: 'planned',
+          status: 'ready',
           estMinutes: 45,
           knowledge: [
             '投放系统的检索与排序（Andromeda / 排序模型的公开信息）',
