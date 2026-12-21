@@ -3,7 +3,7 @@ import { NavLink, Route, Routes, useParams, Link, useSearchParams } from 'react-
 import type { Lesson } from '../../content/schema';
 import { chapterOf, lessonMeta, loadLesson } from '../content-index';
 import { useStore } from '../lib/store';
-import { NotesPanel } from '../components/NotesPanel';
+import { NotesPanel, type NoteInsert } from '../components/NotesPanel';
 import { lessonMastery, masteryLabel } from '../lib/mastery';
 import LessonLearn from './LessonLearn';
 import LessonPractice from './LessonPractice';
@@ -16,6 +16,7 @@ export default function LessonLayout() {
   const chapter = chapterOf(lessonId);
   const { data, apply } = useStore();
   const [lesson, setLesson] = useState<Lesson | null | undefined>(undefined);
+  const [insert, setInsert] = useState<NoteInsert | null>(null);
   const [params] = useSearchParams();
   const notesOpen = (data?.preferences.notesOpen as boolean | undefined) ?? true;
 
@@ -50,6 +51,14 @@ export default function LessonLayout() {
   const p = data?.lessons[lessonId];
   const currentStep = params.get('step') ?? p?.currentStepId ?? lesson.steps[0].id;
   const toggleNotes = () => apply([{ op: 'set', path: ['preferences', 'notesOpen'], value: !notesOpen }]);
+  // Adds a quote to this lesson's note: through the open panel (keeps unsaved typing) or directly to storage.
+  const addToNotes = (md: string) => {
+    if (notesOpen) setInsert({ md, n: Date.now() });
+    else {
+      const cur = data?.notes[lessonId]?.content ?? '';
+      apply([{ op: 'set', path: ['notes', lessonId], value: { content: (cur ? cur.trimEnd() + '\n\n' : '') + md + '\n', updatedAt: new Date().toISOString() } }]);
+    }
+  };
 
   return (
     <div className={`lesson-shell ${notesOpen ? 'with-notes' : ''}`}>
@@ -80,13 +89,13 @@ export default function LessonLayout() {
       </aside>
       <main className="lesson-main">
         <Routes>
-          <Route index element={<LessonLearn lesson={lesson} stepId={currentStep} />} />
+          <Route index element={<LessonLearn lesson={lesson} stepId={currentStep} lessonLabel={`Lesson ${String(meta.number).padStart(2, '0')}`} onQuote={addToNotes} />} />
           <Route path="practice" element={<LessonPractice lesson={lesson} />} />
           <Route path="quiz" element={<LessonQuiz lesson={lesson} />} />
           <Route path="summary" element={<LessonSummary lesson={lesson} />} />
         </Routes>
       </main>
-      {notesOpen && <NotesPanel lessonId={lessonId} title={meta.title} onClose={toggleNotes} />}
+      {notesOpen && <NotesPanel lessonId={lessonId} title={meta.title} onClose={toggleNotes} insert={insert} />}
     </div>
   );
 }

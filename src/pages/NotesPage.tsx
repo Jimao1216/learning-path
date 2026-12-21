@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { allLessons } from '../../content/curriculum';
 import { useStore } from '../lib/store';
 import { Markdown } from '../components/Markdown';
+import { embedImages } from '../lib/images';
 
 function download(name: string, text: string, type = 'text/markdown') {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -21,12 +22,14 @@ export default function NotesPage() {
     .filter((x) => x.n && x.n.content.trim())
     .filter((x) => !q || x.n!.content.toLowerCase().includes(q.toLowerCase()) || x.l.title.toLowerCase().includes(q.toLowerCase()));
 
-  const exportAll = () => {
+  const exportAll = async () => {
     const md = allLessons
       .filter((l) => data?.notes[l.id]?.content.trim())
       .map((l) => `## Lesson ${String(l.number).padStart(2, '0')} · ${l.title}\n\n_更新于 ${new Date(data!.notes[l.id].updatedAt).toLocaleString('zh-CN')}_\n\n${data!.notes[l.id].content}\n`)
       .join('\n---\n\n');
-    download(`meta-ads-academy-notes-${new Date().toISOString().slice(0, 10)}.md`, `# Meta Ads Academy · 我的笔记\n\n${md}`);
+    // Images are embedded so the exported file is self-contained; in-app links are made absolute.
+    const self = (await embedImages(md)).replace(/\]\((\/(lesson|library)[^)]*)\)/g, (_m, p) => `](${location.origin}${p})`);
+    download(`meta-ads-academy-notes-${new Date().toISOString().slice(0, 10)}.md`, `# Meta Ads Academy · 我的笔记\n\n${self}`);
   };
 
   const highlight = (text: string) => {

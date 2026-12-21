@@ -2,6 +2,7 @@
 // Learner data is keyed by stable content IDs (lessonId / questionId), never by array position,
 // so editing course content does not invalidate saved progress, notes or attempts.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -10,6 +11,10 @@ export const SCHEMA_VERSION = 1;
 const ALLOWED_ROOTS = new Set(['lastVisit', 'lessons', 'notes', 'attempts', 'practice', 'exams', 'preferences']);
 const BACKUP_INTERVAL_MS = 60 * 60 * 1000;
 const MAX_BACKUPS = 40;
+// Note images: stored as content-addressed files in <dataDir>/images, never modified or deleted.
+const IMAGE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
+const IMAGE_NAME = /^[a-f0-9]{24}\.(png|jpg|webp|gif)$/;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
 export function emptyData() {
   const now = new Date().toISOString();
@@ -38,7 +43,9 @@ function migrate(data) {
 export function createStore(dataDir = process.env.MAA_DATA_DIR || path.join(ROOT, 'data')) {
   const file = path.join(dataDir, 'learner-data.json');
   const backupDir = path.join(dataDir, 'backups');
+  const imageDir = path.join(dataDir, 'images');
   fs.mkdirSync(backupDir, { recursive: true });
+  fs.mkdirSync(imageDir, { recursive: true });
 
   let data;
   if (fs.existsSync(file)) {
@@ -118,7 +125,42 @@ export function createStore(dataDir = process.env.MAA_DATA_DIR || path.join(ROOT
     return data;
   }
 
-  return { get: () => data, applyOps, replaceAll, backup, file };
+  function saveImage(dataUrl) {
+    const m = /^data:(image\/[a-z]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl ?? '');
+    if (!m || !IMAGE_TYPES[m[1]]) throw new Error('只支持 PNG、JPEG、WebP、GIF 图片');
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length === 0 || buf.length > MAX_IMAGE_BYTES) throw new Error('图片过大（上限 8 MB）');
+    const name = `${crypto.createHash('sha256').update(buf).digest('hex').slice(0, 24)}.${IMAGE_TYPES[m[1]]}`;
+    const target = path.join(imageDir, name);
+    if (!fs.existsSync(target)) fs.writeFileSync(target, buf);
+    return name;
+  }
+
+  function imagePath(name) {
+    return IMAGE_NAME.test(name) && fs.existsSync(path.join(imageDir, name)) ? path.join(imageDir, name) : null;
+  }
+
+  /** Full backup: learner data plus every note image (base64), so one file restores everything. */
+  function exportAll() {
+    const images = {};
+    for (const f of fs.readdirSync(imageDir)) if (IMAGE_NAME.test(f)) images[f] = fs.readFileSync(path.join(imageDir, f)).toString('base64');
+    return { ...data, images };
+  }
+
+  function importAll(next) {
+    const { images, ...rest } = next ?? {};
+    if (images && typeof images === 'object') {
+      for (const [name, b64] of Object.entries(images)) {
+        if (IMAGE_NAME.test(name) && typeof b64 === 'string') {
+          const target = path.join(imageDir, name);
+          if (!fs.existsSync(target)) fs.writeFileSync(target, Buffer.from(b64, 'base64'));
+        }
+      }
+    }
+    return replaceAll(rest);
+  }
+
+  return { get: () => data, applyOps, replaceAll, backup, file, saveImage, imagePath, exportAll, importAll };
 }
 
 function loadNewestBackup(dir) {
@@ -168,12 +210,24 @@ export function createApiHandler(store = createStore()) {
       }
       if (req.method === 'GET' && url.pathname === '/api/export') {
         const stamp = new Date().toISOString().slice(0, 10);
-        return send(res, 200, store.get(), { 'Content-Disposition': `attachment; filename="meta-ads-academy-backup-${stamp}.json"` });
+        return send(res, 200, store.exportAll(), { 'Content-Disposition': `attachment; filename="meta-ads-academy-backup-${stamp}.json"` });
       }
       if (req.method === 'POST' && url.pathname === '/api/import') {
         const body = await readBody(req);
-        store.replaceAll(body);
+        store.importAll(body);
         return send(res, 200, store.get());
+      }
+      if (req.method === 'POST' && url.pathname === '/api/images') {
+        const body = await readBody(req);
+        const name = store.saveImage(body.dataUrl);
+        return send(res, 200, { url: `/api/images/${name}` });
+      }
+      if (req.method === 'GET' && url.pathname.startsWith('/api/images/')) {
+        const file = store.imagePath(url.pathname.slice('/api/images/'.length));
+        if (!file) return send(res, 404, { error: 'image not found' });
+        const ext = path.extname(file).slice(1);
+        res.writeHead(200, { 'Content-Type': ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, 'Cache-Control': 'public, max-age=31536000, immutable' });
+        return fs.createReadStream(file).pipe(res);
       }
       if (req.method === 'POST' && url.pathname === '/api/backup') {
         const file = store.backup('manual');

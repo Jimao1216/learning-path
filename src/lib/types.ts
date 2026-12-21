@@ -7,6 +7,7 @@ export interface LessonProgress {
   checks?: Record<string, { answer: string[]; correct: boolean; at: string }>;
   reveals?: Record<string, { text: string; at: string }>;
   widgets?: Record<string, unknown>;
+  highlights?: Record<string, { stepId: string; text: string; at: string }>;
 }
 
 export interface AttemptAnswer {

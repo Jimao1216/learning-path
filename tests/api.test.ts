@@ -47,4 +47,22 @@ describe('learner data store', () => {
     expect(s.get().attempts).toEqual([]);
     expect(fs.readdirSync(path.join(dir, 'backups')).some((f) => f.includes('before-import'))).toBe(true);
   });
+
+  it('stores note images content-addressed and includes them in full export/import', () => {
+    const png = 'data:image/png;base64,' + Buffer.from('fake-png-bytes').toString('base64');
+    const a = createStore(tmp());
+    const name = a.saveImage(png);
+    expect(name).toMatch(/^[a-f0-9]{24}\.png$/);
+    expect(a.saveImage(png)).toBe(name); // same bytes → same file
+    expect(a.imagePath(name)).toBeTruthy();
+    expect(a.imagePath('../learner-data.json')).toBeNull();
+    expect(() => a.saveImage('data:text/html;base64,PGh0bWw+')).toThrow();
+    const exported = a.exportAll();
+    expect(Object.keys(exported.images)).toEqual([name]);
+    const b = createStore(tmp());
+    b.importAll(exported);
+    expect(b.imagePath(name)).toBeTruthy();
+    expect(b.get().images).toBeUndefined(); // images are files, not part of learner-data.json
+  });
 });
+

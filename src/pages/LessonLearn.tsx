@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { applyHighlights, quoteMarkdown, readSelection } from '../lib/highlights';
 import { useNavigate } from 'react-router-dom';
 import type { Lesson } from '../../content/schema';
 import { useStore } from '../lib/store';
@@ -6,7 +7,7 @@ import { Callout, Check, Dialogue, Reveal, WidgetBlock, gateDone, isGate } from 
 import { Markdown } from '../components/Markdown';
 import type { Op } from '../lib/types';
 
-export default function LessonLearn({ lesson, stepId }: { lesson: Lesson; stepId: string }) {
+export default function LessonLearn({ lesson, stepId, lessonLabel, onQuote }: { lesson: Lesson; stepId: string; lessonLabel: string; onQuote: (md: string) => void }) {
   const { data, apply } = useStore();
   const navigate = useNavigate();
   const p = data?.lessons[lesson.id];
@@ -14,6 +15,56 @@ export default function LessonLearn({ lesson, stepId }: { lesson: Lesson; stepId
   const step = lesson.steps[idx];
   const base = ['lessons', lesson.id];
   const topRef = useRef<HTMLDivElement>(null);
+  const [tool, setTool] = useState<{ x: number; y: number; below?: boolean; text?: string; inMd?: boolean; removeId?: string; flash?: string } | null>(null);
+  const highlights = Object.entries(p?.highlights ?? {}).filter(([, h]) => h.stepId === step.id);
+
+  // Re-apply highlights after every render (new blocks appear as the learner progresses).
+  useLayoutEffect(() => {
+    if (topRef.current) applyHighlights(topRef.current, highlights);
+  });
+
+  useEffect(() => {
+    const hide = () => setTool((t) => (t?.flash ? t : null));
+    window.addEventListener('scroll', hide, { passive: true });
+    return () => window.removeEventListener('scroll', hide);
+  }, []);
+
+  const onMouseUp = (e: React.MouseEvent) => {
+    const container = topRef.current;
+    if (!container) return;
+    if ((e.target as HTMLElement).closest('.hl-tool')) return;
+    setTimeout(() => {
+      const sel = readSelection(container);
+      if (sel) {
+        // Near the top the sticky header would cover the button, so show it below the selection instead.
+        const below = sel.rect.top < 110;
+        setTool({ x: sel.rect.left + sel.rect.width / 2, y: below ? sel.rect.bottom : sel.rect.top, below, text: sel.text, inMd: sel.inMd });
+        return;
+      }
+      const mark = (e.target as HTMLElement).closest('mark.hl') as HTMLElement | null;
+      if (mark?.dataset.hl) {
+        const r = mark.getBoundingClientRect();
+        const below = r.top < 110;
+        setTool({ x: r.left + r.width / 2, y: below ? r.bottom : r.top, below, removeId: mark.dataset.hl });
+      } else setTool(null);
+    }, 0);
+  };
+
+  const saveHighlight = () => {
+    if (!tool?.text) return;
+    const id = `h${Date.now().toString(36)}`;
+    if (tool.inMd) apply([{ op: 'set', path: [...base, 'highlights', id], value: { stepId: step.id, text: tool.text, at: new Date().toISOString() } }]);
+    onQuote(quoteMarkdown(tool.text, { lessonLabel, stepLabel: `步骤 ${idx + 1}「${step.title}」`, href: `/lesson/${lesson.id}?step=${step.id}` }));
+    window.getSelection()?.removeAllRanges();
+    setTool({ ...tool, text: undefined, flash: '已记入笔记' });
+    setTimeout(() => setTool(null), 1200);
+  };
+
+  const removeHighlight = () => {
+    if (!tool?.removeId) return;
+    apply([{ op: 'delete', path: [...base, 'highlights', tool.removeId] }]);
+    setTool(null);
+  };
 
   useEffect(() => {
     const ops: Op[] = [{ op: 'set', path: ['lastVisit'], value: { lessonId: lesson.id, stepId: step.id, at: new Date().toISOString() } }];
@@ -51,7 +102,12 @@ export default function LessonLearn({ lesson, stepId }: { lesson: Lesson; stepId
   };
 
   return (
-    <div className="learn" ref={topRef}>
+    <div className="learn" ref={topRef} onMouseUp={onMouseUp}>
+      {tool && (
+        <div className={`hl-tool ${tool.below ? 'below' : ''}`} style={{ left: tool.x, top: tool.y }} onMouseDown={(e) => e.preventDefault()}>
+          {tool.flash ? <span>✓ {tool.flash}</span> : tool.removeId ? <button onClick={removeHighlight}>取消高亮</button> : <button onClick={saveHighlight}>{tool.inMd ? '高亮并记入笔记' : '记入笔记'}</button>}
+        </div>
+      )}
       {idx === 0 && (
         <section className="lesson-intro">
           <div className="objectives">

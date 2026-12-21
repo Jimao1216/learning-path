@@ -30,7 +30,7 @@ export default function DataPage() {
   return (
     <div className="page narrow">
       <h1>我的数据</h1>
-      <p className="muted">所有学习数据只保存在你的电脑上：<code>data/learner-data.json</code>。服务每小时自动备份一次到 <code>data/backups/</code>（保留最近 40 份）。课程内容更新不会影响这些数据。</p>
+      <p className="muted">所有学习数据只保存在你的电脑上：<code>data/learner-data.json</code>。服务每小时自动备份一次到 <code>data/backups/</code>（保留最近 40 份）。笔记中的图片保存在 <code>data/images/</code>，“导出完整备份”会把图片一并打包，导入时自动恢复。课程内容更新不会影响这些数据。</p>
       <div className="stats">
         <div><b>{stats.lessons}</b><span>已开始的课程</span></div>
         <div><b>{stats.notes}</b><span>篇笔记</span></div>
